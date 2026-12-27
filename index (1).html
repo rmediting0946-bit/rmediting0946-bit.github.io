@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SELLER</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1f4d">
+<style>
+:root{--n:#0b1f4d;--b:#1663e8;--l:#e3e8f2}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:var(--n);background:#fff;padding-bottom:80px}
+header{background:var(--n);color:#fff;padding:14px;position:sticky;top:0}header b{font-size:22px;letter-spacing:2px}
+main{max-width:900px;margin:auto;padding:14px}
+input,select,textarea,button{font:inherit;width:100%;padding:11px;margin:5px 0;border:1px solid var(--l);border-radius:10px}
+button{background:var(--b);color:#fff;border:0;font-weight:600}button.s{background:#eef3fd;color:var(--b)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+.c{border:1px solid var(--l);border-radius:12px;overflow:hidden;cursor:pointer}.c img{width:100%;aspect-ratio:4/3;object-fit:cover}.c div{padding:8px}
+.big{width:100%;border-radius:12px;margin-bottom:8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--l)}nav button{background:none;color:var(--n);margin:0}
+#msg{position:fixed;bottom:70px;left:14px;right:14px;background:var(--n);color:#fff;padding:12px;border-radius:10px;display:none}
+</style></head><body>
+<header><b>SELLER</b></header><main id="v">Loading…</main><div id="msg" role="status"></div>
+<nav><button data-p="home">Home</button><button data-p="favs">Favourites</button><button data-p="sell">Sell +</button><button data-p="chats">Chats</button><button data-p="account">Account</button></nav>
+<script type="module">
+const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
+const [{initializeApp},A,F]=await Promise.all(["app","auth","firestore"].map(m=>import(V+m+".js")));
+
+// 1. Yahan apni Firebase config aur UPI ID daalein
+const app=initializeApp({apiKey:"AIzaSyBocmolId9cU5bHHfr25lc2uDG7XQ_N_bY",authDomain:"seller-d6320.firebaseapp.com",projectId:"seller-d6320",storageBucket:"seller-d6320.firebasestorage.app",messagingSenderId:"903895184043",appId:"1:903895184043:web:cacc1470dcaaf6c2e17dee"});
+const UPI="7030800946@ibl";
+
+const auth=A.getAuth(app),db=F.getFirestore(app);
+const shrink=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);let q=.7,d=c.toDataURL("image/jpeg",q);while(d.length>250000&&q>.2)d=c.toDataURL("image/jpeg",q-=.1);URL.revokeObjectURL(i.src);ok(d)};i.onerror=()=>no(new Error("Photo khul nahi rahi"));i.src=URL.createObjectURL(f)});
+const CATS=["Mobiles","Electronics","Cars","Bikes","Property","Furniture","Fashion","Home Appliances","Jobs","Services","Other"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const say=t=>{$("msg").textContent=t;$("msg").style.display="block";setTimeout(()=>$("msg").style.display="none",4000)};
+const opts=a=>a.map(x=>`<option>${x}</option>`).join("");
+const rows=async(...w)=>(await F.getDocs(F.query(F.collection(db,"ads"),...w))).docs.map(d=>({id:d.id,...d.data()}));
+const card=a=>`<div class="c" data-id="${a.id}"><img src="${esc(a.images[0])}" alt=""><div><b>₹${Number(a.price).toLocaleString("en-IN")}</b><br>${esc(a.title)}<br><small>PIN ${esc(a.pin)}</small></div></div>`;
+const bind=list=>document.querySelectorAll(".c").forEach(e=>e.onclick=()=>detail(list.find(a=>a.id===e.dataset.id)));
+async function run(btn,fn){btn.disabled=true;try{await fn()}catch(e){console.error(e);say("Error: "+(e.code||e.message))}btn.disabled=false}
+
+async function home(){
+ const all=(await rows(F.where("status","==","approved"))).filter(a=>a.expiresAt?.toMillis()>Date.now()).sort((a,b)=>b.createdAt-a.createdAt);
+ $("v").innerHTML=`<input id="q" type="search" autocomplete="off" placeholder="Search products"><input id="ct" inputmode="numeric" maxlength="6" placeholder="PIN code"><select id="cat"><option value="">All categories</option>${opts(CATS)}</select><select id="so"><option value="">Latest</option><option value="1">Price: low to high</option><option value="-1">Price: high to low</option></select><button id="go">🔍 Search</button><button class="s" id="clr">Clear filters</button><div class="g" id="list"></div>`;
+ const draw=()=>{const l=all.filter(a=>a.title.toLowerCase().includes($("q").value.toLowerCase())&&String(a.pin||"").startsWith($("ct").value.trim())&&(!$("cat").value||a.category===$("cat").value));
+  if($("so").value)l.sort((a,b)=>(a.price-b.price)*$("so").value);
+  $("list").innerHTML=l.map(card).join("")||"No ads found. Post the first one with Sell +.";bind(l)};
+ ["q","ct","cat","so"].forEach(i=>$(i).oninput=draw);$("go").onclick=draw;$("clr").onclick=()=>{["q","ct","cat","so"].forEach(i=>$(i).value="");draw()};draw();
+}
+function detail(a){
+ $("v").innerHTML=`${a.images.map(u=>`<img class="big" src="${esc(u)}" alt="">`).join("")}<h2>₹${Number(a.price).toLocaleString("en-IN")}</h2><h3>${esc(a.title)}</h3><p>${esc(a.condition)}, ${esc(a.category)}, PIN ${esc(a.pin)}</p><p>${esc(a.description)}</p>
+ <button id="chat">Chat with seller</button><button class="s" id="fav">Add to favourites</button><button class="s" id="wa">WhatsApp seller</button><button class="s" id="call">Call seller</button><button class="s" id="rep">Report this ad</button>`;
+ const me=auth.currentUser,fr=me&&F.doc(db,"users",me.uid,"favs",a.id);let saved=false;
+ const label=()=>{if($("fav"))$("fav").textContent=saved?"Remove from favourites":"Add to favourites"};
+ if(me)F.getDoc(fr).then(d=>{saved=d.exists();label()}).catch(()=>{});
+ $("fav").onclick=e=>run(e.target,async()=>{if(!me)return login();await(saved?F.deleteDoc(fr):F.setDoc(fr,{at:F.serverTimestamp()}));saved=!saved;label()});
+ $("chat").onclick=e=>run(e.target,async()=>{if(!me)return login();if(me.uid===a.owner)return say("Ye aapka hi ad hai");
+  const id=a.id+"_"+me.uid,r=F.doc(db,"chats",id);
+  if(!(await F.getDoc(r)).exists())await F.setDoc(r,{ad:a.id,title:a.title,members:[me.uid,a.owner],last:"",updatedAt:F.serverTimestamp()});
+  room(id,a.title)});
+ $("wa").onclick=()=>open("https://wa.me/91"+a.contact+"?text="+encodeURIComponent("SELLER ad: "+a.title));
+ $("call").onclick=()=>location.href="tel:+91"+a.contact;
+ $("rep").onclick=e=>run(e.target,async()=>{if(!auth.currentUser)return login();await F.addDoc(F.collection(db,"reports"),{ad:a.id,by:auth.currentUser.uid,at:F.serverTimestamp()});say("Report sent")});
+}
+function login(){
+ $("v").innerHTML=`<h2>Log in or register</h2><button id="g">Continue with Google</button>`;
+ $("g").onclick=e=>run(e.target,async()=>{await A.signInWithPopup(auth,new A.GoogleAuthProvider());say("Logged in");home()});
+}
+async function sell(){
+ const u=auth.currentUser;if(!u)return login();
+ const uref=F.doc(db,"users",u.uid),count=(await F.getDoc(uref)).data()?.adCount||0,fee=count?5:0;
+ $("v").innerHTML=`<h2>Post your ad</h2><input type="file" id="ph" accept="image/*" multiple><input id="t" placeholder="Title"><textarea id="d" placeholder="Description"></textarea><select id="cat">${opts(CATS)}</select><input id="pr" type="number" placeholder="Price in ₹"><select id="cn">${opts(["New","Used"])}</select><input id="ct" inputmode="numeric" maxlength="6" placeholder="6-digit PIN code"><input id="no" maxlength="10" inputmode="numeric" placeholder="Contact / WhatsApp number" value="${esc((u.phoneNumber||"").slice(3))}">
+ ${fee?`<p>Fee: ₹5. Pay to <b>${UPI}</b>, then enter the Transaction ID.</p><a href="upi://pay?pa=${UPI}&pn=SELLER&am=5&cu=INR">Pay ₹5 with UPI app</a><input id="tx" placeholder="UPI Transaction ID">`:"<p>Your first ad is free.</p>"}<button id="pub">Publish ad</button>`;
+ $("pub").onclick=e=>run(e.target,async()=>{
+  const files=[...$("ph").files].slice(0,3),tx=fee?$("tx").value.trim():"";
+  if(!files.length||!$("t").value.trim()||!/^[1-9]\d{5}$/.test($("ct").value.trim())||!($("pr").value>0)||!/^\d{10}$/.test($("no").value))return say("Add a photo, title, price, 6-digit PIN code and 10-digit number");
+  if(files.some(f=>!f.type.startsWith("image/")||f.size>2e7))return say("Each photo must be an image under 20 MB");
+  if(fee&&tx.length<8)return say("Enter a valid Transaction ID");
+  say("Uploading…");
+  const ad=F.doc(F.collection(db,"ads"));
+  const images=await Promise.all(files.map(shrink));
+  const b=F.writeBatch(db);
+  b.set(uref,{email:u.email||"",adCount:count+1,lastAd:ad.id},{merge:true});
+  b.set(ad,{owner:u.uid,images,title:$("t").value.trim(),description:$("d").value,category:$("cat").value,price:+$("pr").value,condition:$("cn").value,pin:$("ct").value.trim(),contact:$("no").value,fee,txn:tx,status:"pending",createdAt:F.serverTimestamp()});
+  await b.commit();say("Ad sent for approval");account()});
+}
+async function account(){
+ const u=auth.currentUser;if(!u)return login();
+ const admin=(await F.getDoc(F.doc(db,"admins",u.uid))).exists();
+ const mine=await rows(F.where("owner","==",u.uid)),pend=admin?await rows(F.where("status","==","pending")):[];
+ const row=(a,adm)=>`<p><b>${esc(a.title)}</b>, ₹${esc(a.price)}<br><small>${a.status==="approved"&&a.expiresAt?.toMillis()<Date.now()?"expired":esc(a.status)}. Fee ₹${a.fee} ${esc(a.txn)}</small></p>`+(adm?`<img class="big" src="${esc(a.images[0])}" alt=""><button data-a="approved" data-id="${a.id}">Approve</button><button class="s" data-a="rejected" data-id="${a.id}">Reject</button>`:`<button class="s" data-a="delete" data-id="${a.id}">Delete ad</button>`);
+ $("v").innerHTML=`<h2>${esc(u.displayName||u.email||u.phoneNumber)}</h2><small>UID: ${esc(u.uid)}</small><h3>My ads</h3>${mine.map(a=>row(a)).join("")||"No ads yet."}${admin?`<h3>Admin: pending ads</h3>${pend.map(a=>row(a,true)).join("")||"Nothing to review."}`:""}<button id="out">Log out</button>`;
+ document.querySelectorAll("[data-a]").forEach(x=>x.onclick=()=>run(x,async()=>{const r=F.doc(db,"ads",x.dataset.id),s=x.dataset.a;
+  if(s==="delete")await F.deleteDoc(r);
+  else await F.updateDoc(r,{status:s,expiresAt:F.Timestamp.fromMillis(Date.now()+30*864e5)});
+  account()}));
+ $("out").onclick=async()=>{await A.signOut(auth);home()};
+}
+async function favs(){
+ const u=auth.currentUser;if(!u)return login();
+ const ids=(await F.getDocs(F.collection(db,"users",u.uid,"favs"))).docs.map(d=>d.id);
+ const list=(await Promise.all(ids.map(i=>F.getDoc(F.doc(db,"ads",i)).then(d=>d.data()&&{id:d.id,...d.data()}).catch(()=>null)))).filter(a=>a&&a.status==="approved"&&a.expiresAt?.toMillis()>Date.now());
+ $("v").innerHTML=`<h2>Favourites</h2><div class="g">${list.map(card).join("")||"No favourites yet."}</div>`;bind(list);
+}
+async function chats(){
+ const u=auth.currentUser;if(!u)return login();
+ const l=(await F.getDocs(F.query(F.collection(db,"chats"),F.where("members","array-contains",u.uid)))).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.updatedAt-a.updatedAt);
+ $("v").innerHTML=`<h2>Chats</h2>${l.map((c,i)=>`<button class="s" data-i="${i}">${esc(c.title)}${c.members[0]===u.uid?" (buying)":" (selling)"}<br><small>${esc(c.last)}</small></button>`).join("")||"No chats yet."}`;
+ document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>room(l[b.dataset.i].id,l[b.dataset.i].title));
+}
+let stop;
+function room(id,title){
+ stop?.();const u=auth.currentUser,msgs=F.collection(db,"chats",id,"messages");
+ $("v").innerHTML=`<h3>${esc(title)}</h3><div id="m">Loading…</div><input id="tx" maxlength="500" placeholder="Message or offer"><button id="sd">Send</button>`;
+ stop=F.onSnapshot(F.query(msgs,F.orderBy("at")),q=>{$("m").innerHTML=q.docs.map(d=>d.data()).map(m=>`<p style="text-align:${m.from===u.uid?"right":"left"}">${esc(m.text)}</p>`).join("")||"Say hello.";scrollTo(0,document.body.scrollHeight)},e=>say("Error: "+e.code));
+ $("sd").onclick=e=>run(e.target,async()=>{const t=$("tx").value.trim();if(!t)return;
+  const b=F.writeBatch(db);b.set(F.doc(msgs),{from:u.uid,text:t,at:F.serverTimestamp()});
+  b.update(F.doc(db,"chats",id),{last:t.slice(0,60),updatedAt:F.serverTimestamp()});await b.commit();$("tx").value=""});
+}
+const pages={home,favs,sell,chats,account};
+const go=p=>(stop?.(),stop=null,pages[p]()).catch(e=>{$("v").textContent="Could not load. Check setup and internet. "+(e.code||e.message)});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.p));
+A.onAuthStateChanged(auth,()=>go("home"));
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+</body></html>
